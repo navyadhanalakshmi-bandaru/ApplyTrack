@@ -1,183 +1,137 @@
 # ApplyTrack – Smart Job Application Tracker
 
-A full-stack MERN web application that lets job seekers record every application, log interview rounds, update statuses and see their progress on a dashboard.
+A full-stack MERN web application that lets job seekers record job applications, log interview rounds, update statuses and see their progress on a dashboard.
 
 ![Dashboard](screenshots/03-dashboard.png)
 
 ## Problem Statement
-Job seekers apply to dozens of companies across portals, emails and referrals. Details end up in scattered spreadsheets, bookmarks and chat messages, so follow-ups are missed and interview preparation suffers.
+Job seekers apply to many companies across portals, emails and referrals. Details end up in scattered spreadsheets, bookmarks and messages, so follow-ups are missed and interview preparation suffers.
 
 ## Proposed Solution
-ApplyTrack gives each user a private account with one place to store applications, move them through a status pipeline (Applied → Interview → Selected / Rejected), keep per-round interview notes, and view statistics and trends.
+ApplyTrack gives each user a private account to store applications, move them through a status pipeline (Applied → Interview → Selected / Rejected), keep interview notes and view statistics.
 
 ## Key Features
-- Register / log in with JWT authentication and bcrypt-hashed passwords
+- Register and log in with JWT authentication and bcrypt-hashed passwords
 - Add, edit, view and delete job applications
-- Search (company, role, location), filter by status, sort by application date
-- Interview rounds with dates and notes on each application
-- Dashboard: counts per status, status donut chart, applications-per-month chart, recent applications
-- Profile page: update name, email and password; log out
-- Responsive SaaS-style UI with loading states, toast notifications, empty states and a delete confirmation dialog
-- Validation on both client and server, centralized error handling
+- Search by company, role or location, filter by status, sort by application date
+- Interview rounds with dates and notes
+- Dashboard with status counts, charts and recent applications
+- Profile page to update name, email and password
+- Responsive UI with loading states, notifications, empty states and delete confirmation
+- Client and server validation with centralized error handling
 
 ## Technology Stack
 | Layer | Tools |
-|-------|-------|
-| Frontend | React 18, Vite, React Router 6, Axios, Recharts, Lucide React, react-hot-toast, plain CSS |
+|---|---|
+| Frontend | React 18, Vite, React Router 6, Axios, Recharts, Lucide React, react-hot-toast, CSS |
 | Backend | Node.js, Express 4, express-validator, helmet, cors, dotenv |
-| Database | MongoDB with Mongoose |
+| Database | MongoDB Atlas with Mongoose |
 | Auth | JSON Web Tokens, bcryptjs |
 | Testing | Jest, Supertest, mongodb-memory-server |
 
 ## Project Architecture
 ```
 ApplyTrack/
-├── client/                  React app (Vite)
+├── client/                 React app (Vite)
 │   └── src/
-│       ├── assets/          logo
-│       ├── components/      reusable UI (StatusBadge, ApplicationForm, ConfirmDialog, ...)
-│       ├── context/         AuthContext (logged-in user + login/logout)
-│       ├── hooks/           useDebounce
-│       ├── layouts/         DashboardLayout (sidebar)
-│       ├── pages/           Landing, Login, Register, Dashboard, Applications, ...
-│       ├── services/        axios instance + API call functions
-│       ├── utils/           constants, formatters, validators
-│       ├── App.jsx          routes
-│       └── main.jsx         entry point
+│       ├── components/     Reusable UI
+│       ├── context/        Authentication state
+│       ├── hooks/          Custom hooks
+│       ├── layouts/        Dashboard layout
+│       ├── pages/          Application pages
+│       ├── services/       Axios API calls
+│       └── utils/          Constants, formatters, validators
 ├── server/
-│   ├── config/db.js         MongoDB connection
-│   ├── controllers/         request handling logic
-│   ├── middleware/          auth (JWT), validation, error handler
-│   ├── models/              User, Application (Mongoose)
-│   ├── routes/              URL → controller mapping
-│   ├── utils/               ApiError, asyncHandler, generateToken
-│   ├── tests/               Jest + Supertest
-│   ├── app.js               Express app (used by server and tests)
-│   └── server.js            connects to DB and starts listening
-├── docs/API_DOCUMENTATION.md
-├── screenshots/
-└── README.md
+│   ├── config/             MongoDB connection
+│   ├── controllers/        Request handling logic
+│   ├── middleware/         Auth, validation, error handling
+│   ├── models/             User and Application schemas
+│   ├── routes/             API routes
+│   ├── utils/              Helper functions
+│   ├── tests/              API tests
+│   ├── app.js              Express app
+│   └── server.js           Server entry point
+├── docs/
+└── screenshots/
 ```
 
-**How the pieces work together**
-1. A React page calls a function in `services/` (Axios). An interceptor adds the JWT from `localStorage` to every request.
-2. Express receives the request: `route → validation rules → protect (JWT check) → controller`.
-3. The controller uses a Mongoose model to read or write MongoDB, always filtering by `userId = req.user._id`, so users only see their own data.
-4. Errors thrown anywhere reach `errorHandler`, which returns a consistent JSON error and status code.
-5. React updates its state and shows the result or a toast message.
+**Request flow**
+1. A React page calls a function in `services/`. An Axios interceptor adds the JWT.
+2. Express passes the request through the route, login check, validation and controller.
+3. The controller reads or writes MongoDB through a Mongoose model, filtering by the logged-in user's ID.
+4. Errors are handled in one place and returned as JSON.
+5. React updates the screen or shows a notification.
 
 ## Database Structure
-**User** – `name`, `email` (unique, lowercase, validated), `password` (bcrypt hash, never returned), `createdAt`, `updatedAt`
+**User:** `name`, `email` (unique), `password` (hashed), `createdAt`, `updatedAt`
 
-**Application** – `userId` (ref → User), `companyName*`, `jobRole*`, `jobDescription`, `jobType`, `location`, `salary`, `applicationDate`, `status`, `jobUrl`, `notes`, `interviews[]` (embedded: `round`, `date`, `notes`), `createdAt`, `updatedAt`
+**Application:** `userId`, `companyName`, `jobRole`, `jobDescription`, `jobType`, `location`, `salary`, `applicationDate`, `status`, `jobUrl`, `notes`, `interviews[]`, `createdAt`, `updatedAt`
 
-Indexes: `User.email` (unique); `Application { userId, applicationDate: -1 }` for the list and `{ userId, status }` for filters. One user has many applications (one-to-many via `userId`). Interview rounds are embedded because they never exist outside their application.
+One user has many applications. Interview rounds are embedded inside each application. Indexes on `userId` with `applicationDate` and `status` speed up listing and filtering.
 
 ## API Endpoints
-Full request/response details: [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md)
+Details: [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md)
 
 | Method | Endpoint | Auth | Purpose |
-|--------|----------|------|---------|
-| POST | /api/auth/register | – | Create account |
-| POST | /api/auth/login | – | Log in |
-| GET | /api/auth/me | ✔ | Current user |
-| POST | /api/applications | ✔ | Create application |
-| GET | /api/applications | ✔ | List (search, status, sort) |
-| GET | /api/applications/:id | ✔ | Get one |
-| PUT | /api/applications/:id | ✔ | Update |
-| DELETE | /api/applications/:id | ✔ | Delete |
-| GET | /api/dashboard/stats | ✔ | Dashboard statistics |
-| GET | /api/users/profile | ✔ | Get profile |
-| PUT | /api/users/profile | ✔ | Update profile |
+|---|---|---|---|
+| POST | /api/auth/register | No | Create account |
+| POST | /api/auth/login | No | Log in |
+| GET | /api/auth/me | Yes | Current user |
+| POST | /api/applications | Yes | Create application |
+| GET | /api/applications | Yes | List, search, filter and sort |
+| GET | /api/applications/:id | Yes | Get one application |
+| PUT | /api/applications/:id | Yes | Update application |
+| DELETE | /api/applications/:id | Yes | Delete application |
+| GET | /api/dashboard/stats | Yes | Dashboard statistics |
+| GET | /api/users/profile | Yes | Get profile |
+| PUT | /api/users/profile | Yes | Update profile |
 
-## Installation & Running on Windows 11 (PowerShell + VS Code)
+## Setup and Installation (Windows PowerShell)
 
-### 0. Prerequisites
-- **Node.js 18 or newer (LTS)** – https://nodejs.org . Check with `node -v` and `npm -v`.
-- **VS Code** – https://code.visualstudio.com
-- A MongoDB database (Atlas recommended – step 3).
+**Requirements:** Node.js 18 or newer, Git and a MongoDB Atlas account (or local MongoDB).
 
-### 1. Extract and open
-Right-click `ApplyTrack_MERN_Project.zip` → **Extract All…**, then:
 ```powershell
-cd $HOME\Downloads\ApplyTrack_MERN_Project\ApplyTrack   # adjust to where you extracted it
-code .
-```
-(If `code` is not recognised, open VS Code → File → Open Folder.) Open the terminal with **Ctrl + `**.
-
-### 2. Install dependencies
-```powershell
+git clone https://github.com/navyadhanalakshmi-bandaru/ApplyTrack.git
+cd ApplyTrack
 npm install --prefix server
 npm install --prefix client
-```
-If PowerShell blocks scripts ("running scripts is disabled"), run once: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
-
-### 3. Configure MongoDB
-**Option A – MongoDB Atlas (recommended, free)**
-1. Create an account at https://www.mongodb.com/cloud/atlas and create a free **M0** cluster.
-2. **Database Access → Add New Database User** → username + password (avoid `@ : /` characters in the password).
-3. **Network Access → Add IP Address → Allow access from anywhere** (fine for development).
-4. **Database → Connect → Drivers** and copy the connection string, e.g. `mongodb+srv://<user>:<password>@cluster0.xxxxx.mongodb.net/`.
-5. Insert the database name before the `?`: `mongodb+srv://myuser:mypass@cluster0.xxxxx.mongodb.net/applytrack?retryWrites=true&w=majority`
-
-**Option B – Local MongoDB**
-1. Install **MongoDB Community Server** (https://www.mongodb.com/try/download/community) with "Install as a Service" ticked.
-2. Verify the service is running: `Get-Service MongoDB` (Status should be *Running*).
-3. Use `MONGO_URI=mongodb://127.0.0.1:27017/applytrack`.
-
-### 4. Create environment files
-```powershell
 Copy-Item server\.env.example server\.env
 Copy-Item client\.env.example client\.env
-notepad server\.env
 ```
-In `server\.env` set `MONGO_URI` to your connection string and set `JWT_SECRET` to a long random value. Generate one with:
+
+**MongoDB Atlas**
+1. Create a free cluster.
+2. Add a database user under Database Access.
+3. Allow your IP address under Network Access.
+4. Copy the connection string and add `applytrack` as the database name.
+
+**Edit `server/.env`**
+```
+MONGO_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/applytrack?retryWrites=true&w=majority
+JWT_SECRET=<long random string>
+```
+
+Generate a secret with:
 ```powershell
 node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```
-Never commit `.env` files – they are in `.gitignore`.
 
-### 5. Start the backend (Terminal 1)
+## Running the Application
+Terminal 1 (backend):
 ```powershell
 npm run dev --prefix server
 ```
-Expected output: `MongoDB connected: ...` and `Server running on http://localhost:5000`. Check http://localhost:5000/api/health.
-
-### 6. Start the frontend (Terminal 2 – click the **+** in the terminal panel)
+Terminal 2 (frontend):
 ```powershell
 npm run dev --prefix client
 ```
+Open http://localhost:5173.
 
-### 7. Open the app
-Go to **http://localhost:5173**, create an account and add your first application.
-
-### 8. Run the automated tests
+## Testing
 ```powershell
 npm test --prefix server
 ```
-The tests use an in-memory MongoDB, so they never touch your real data. **The first run downloads a MongoDB binary (needs internet, a few minutes).** You can also run everything from the project root, e.g. `npm run test`.
-
-### Environment variables
-| File | Variable | Purpose |
-|------|----------|---------|
-| server/.env | PORT | API port (default 5000) |
-| server/.env | MONGO_URI | MongoDB connection string |
-| server/.env | JWT_SECRET | Secret used to sign tokens |
-| server/.env | JWT_EXPIRES_IN | Token lifetime (default 7d) |
-| server/.env | CLIENT_URL | Frontend origin allowed by CORS (default http://localhost:5173) |
-| client/.env | VITE_API_URL | Backend base URL (default http://localhost:5000/api) |
-
-### Troubleshooting
-- **`MONGO_URI is not defined`** – `server\.env` is missing or in the wrong folder.
-- **Atlas `ECONNREFUSED` / timeout** – add your IP in Network Access; re-check username/password.
-- **"Cannot reach the server" in the browser** – backend is not running, or `VITE_API_URL` is wrong. Restart the frontend after editing `client\.env`.
-- **CORS error** – `CLIENT_URL` in `server\.env` must exactly match the browser address (`http://localhost:5173`).
-- **Port already in use** – change `PORT` in `server\.env` and `VITE_API_URL` in `client\.env`.
-
-## Testing
-`server/tests` contains 21 Jest + Supertest tests covering: registration (success, duplicate email, invalid data), login (success, wrong password, unknown email), token checks (no/fake token), profile and password update, application create / list / search / filter / sort / get / update (with interview rounds) / delete, invalid and missing ids, unauthorized access, **user-to-user access isolation**, ignoring a client-supplied `userId`, and dashboard stats.
-
-Verified during development of this package: the 21 backend tests pass, the Vite production build succeeds, and the full flow (register → add applications → search → add interview round → dashboard → profile) was exercised in a real browser against a real MongoDB. See the table-of-contents in [screenshots/](screenshots/).
+The 21 Jest and Supertest tests cover authentication, application CRUD, search and filtering, invalid data, unauthorized access, isolation between users and dashboard statistics. All 21 pass on Windows 11. Tests use an in-memory database, and the first run needs internet to download it.
 
 ## Screenshots
 | | |
@@ -189,28 +143,23 @@ Verified during development of this package: the 21 backend tests pass, the Vite
 
 ## AI DEVELOPMENT EXPERIENCE – CODE0
 
-> **TEMPLATE – replace every `TODO` with your own real experience before submitting.** Only describe things you actually did with the Code0 VS Code extension ([Marketplace link](https://marketplace.visualstudio.com/items?itemName=frigga.code0)). Reviewers will ask you to explain each of these.
+I used the Code0 VS Code extension ([Marketplace link](https://marketplace.visualstudio.com/items?itemName=frigga.code0), installs as "CodeZero AI IDE") with a free OpenRouter model.
 
 | # | Development activity | How Code0 assisted | What I independently verified | Final outcome |
-|---|----------------------|--------------------|-------------------------------|---------------|
-| 1 | Understanding the project architecture | TODO: e.g. the exact question you asked Code0 and what it explained about the folder structure / request flow | TODO: e.g. traced one request (`POST /api/applications`) from `services/applicationService.js` → route → controller → model in the code myself | TODO |
-| 2 | Developing reusable React components | TODO: e.g. which component you asked it to explain or refactor (`ApplicationForm`, `StatusBadge`) | TODO: e.g. tested the form's validation and the edit/add modes in the browser | TODO |
-| 3 | Creating Express REST APIs | TODO: e.g. what you asked about controllers, middleware or validation | TODO: e.g. called each endpoint in Postman/Thunder Client and checked status codes | TODO |
-| 4 | Integrating MongoDB models | TODO: e.g. schema, indexes or the stats aggregation | TODO: e.g. inspected documents in Atlas / MongoDB Compass | TODO |
-| 5 | Debugging and testing API functionality | TODO: e.g. an actual bug or error message you gave Code0 and what you changed | TODO: e.g. re-ran `npm test --prefix server` | TODO |
+|---|---|---|---|---|
+| 1 | Understanding how "Add application" saves data | Traced the flow from the React form to the MongoDB model | Checked the status values and the `onSubmit` function against the code | Understood the flow. Code0 needed the folder path and file names first |
+| 2 | Reviewing user data security | Explained the JWT middleware, the ownership check and the related test | Checked `findOwned` and ran the 21 tests | All tests passed, including the cross-user access test |
+| 3 | Debugging a failing API test | Read the related files but looped for over 15 minutes, misread one test result and did not find the cause | Used `git diff` to find a renamed parameter in `findOwned`, restored the file and reran the tests | Fixed the 500 errors; all 21 tests passed |
 
-**Reflection (TODO):** what Code0 did well, where its suggestions were wrong or needed changes, and what you learned.
+**Reflection:** Code0 was useful for explaining code when I gave it exact files. Some details were wrong and it failed to solve the debugging task, so I learned to check its answers against the code and test results.
 
 ## Known Limitations
-- No email verification, password reset or refresh tokens; the JWT lives in `localStorage` (simple, but exposed to XSS – an httpOnly cookie would be safer).
-- No rate limiting on login attempts.
-- No pagination: the applications list loads all of a user's applications.
-- Interview rounds can be added and removed but not edited in place.
-- Frontend has no automated tests (backend only); the UI was checked manually.
-- Search uses a case-insensitive regex, which is fine for personal data volumes but not for very large collections (a text index would scale better).
+- No email verification or password reset.
+- The JWT is stored in `localStorage`; an httpOnly cookie would be safer.
+- No rate limiting on login.
+- No pagination on the applications list.
+- Interview rounds can be added and removed but not edited.
+- No automated frontend tests.
 
 ## Future Enhancements
-Pagination, reminders / follow-up dates, Kanban board with drag-and-drop, CSV export, resume or document uploads, password reset by email, rate limiting, frontend tests (Vitest + React Testing Library), Docker setup and deployment (Render / Vercel).
-
-## License
-MIT
+Pagination, follow-up reminders, Kanban board, CSV export, resume uploads, password reset, rate limiting, frontend tests and deployment.
